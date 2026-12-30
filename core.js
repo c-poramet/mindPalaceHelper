@@ -21,7 +21,12 @@ const ops=[];let i=x.length,j=y.length;while(i||j){if(i&&j&&d[i][j]===d[i-1][j-1
 const max=Math.max(x.length,y.length);return{ops,score:max?1-d[x.length][y.length]/max:1}}
 function csv(text,sep=','){const rows=[[]];let f='',q=false;text=text.replace(/^\uFEFF/,'');for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c!=='"')f+=c;else if(text[i+1]==='"'){f+='"';i++}else q=false}else if(c==='"'&&!f)q=true;else if(c===sep){rows.at(-1).push(f);f=''}else if(c==='\n'){rows.at(-1).push(f);f='';rows.push([])}else if(c!=='\r')f+=c}rows.at(-1).push(f);return rows.filter(r=>r.some(v=>v!==''))}
 const strs=a=>Array.isArray(a)&&a.every(s=>typeof s==='string');
-function validate(d){const ok=d&&d.v===1&&Array.isArray(d.walks)&&Array.isArray(d.history)&&d.walks.every(w=>w&&typeof w.id==='string'&&typeof w.name==='string'&&Array.isArray(w.cards)&&w.cards.every(c=>c&&typeof c.id==='string'&&typeof c.text==='string')&&strs(w.manual)&&strs(w.off)&&w.names&&Object.values(w.names).every(s=>typeof s==='string'))&&d.history.every(h=>h&&typeof h.id==='string'&&typeof h.walk==='string'&&typeof h.date==='string'&&typeof h.mode==='string'&&Number.isFinite(h.accuracy)&&Number.isFinite(h.seconds)&&Array.isArray(h.items)&&h.items.every(Boolean)&&Array.isArray(h.mistakes));if(!ok)throw new Error('Not a valid version 1 backup.');return d}
+const validTags=a=>Array.isArray(a)&&a.every(t=>t&&typeof t.id==='string'&&typeof t.name==='string'&&typeof t.color==='string'&&/^#[\da-f]{6}$/i.test(t.color));
+function validWalk(w){return w&&typeof w.id==='string'&&typeof w.name==='string'&&Array.isArray(w.cards)&&
+(!('tags'in w)||validTags(w.tags))&&w.cards.every(c=>c&&typeof c.id==='string'&&typeof c.text==='string'&&
+(!('tags'in c)||(Array.isArray(c.tags)&&c.tags.every(id=>typeof id==='string'&&(w.tags||[]).some(t=>t.id===id)))))&&
+strs(w.manual)&&strs(w.off)&&w.names&&Object.values(w.names).every(s=>typeof s==='string')}
+function validate(d){const ok=d&&d.v===1&&Array.isArray(d.walks)&&Array.isArray(d.history)&&d.walks.every(validWalk)&&d.history.every(h=>h&&typeof h.id==='string'&&typeof h.walk==='string'&&typeof h.date==='string'&&typeof h.mode==='string'&&Number.isFinite(h.accuracy)&&Number.isFinite(h.seconds)&&Array.isArray(h.items)&&h.items.every(Boolean)&&Array.isArray(h.mistakes));if(!ok)throw new Error('Not a valid version 1 backup.');return d}
 const byId=(a,b)=>[...new Map([...a,...b].map(x=>[x.id,x])).values()];
 const merge=(db,inc)=>({v:1,walks:byId(db.walks,inc.walks),history:byId(db.history,inc.history)});
 globalThis.MPH={nfc,graphemes,compress,expand,diff,csv,validate,merge};

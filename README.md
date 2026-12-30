@@ -7,4 +7,5 @@ Static app for the method of loci. Open `index.html`; run tests at `tests.html` 
 3. Open the URL shown (add the subfolder name if you used one).
 
 Data is stored in your browser's localStorage (schema version 1). Export regularly.
+Walks support colored tags, saved with card assignments in JSON backups. CSV and TXT exports contain card text only.
 The compression is a greedy estimate. Load figures are not proof of better memory.
