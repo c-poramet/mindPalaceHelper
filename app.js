@@ -105,7 +105,7 @@ const tagColor=h('input',{type:'color',value:colors[kind],'aria-label':'Generate
 const remove=btn('Remove',()=>{sets=sets.filter(s=>s!==item);refreshSets();preview.replaceChildren()},'secondary');
 const item={preset,pattern,count,tagName,tagColor,remove,element:null};
 preset.onchange=e=>{const next=e.target.value;pattern.value=templates[next];tagName.value=labels[next];tagColor.value=colors[next]};
-item.element=h('section',{className:'generator-set'},h('div',{className:'generator-set-head'},h('label',{},'Data type',preset),remove),h('div',{className:'generator-fields'},h('label',{className:'generator-pattern'},'Pattern',pattern),h('label',{},'Cards',count),h('label',{className:'generator-tag-name'},'Auto-tag name',tagName),h('label',{},'Tag color',tagColor)));
+item.element=h('section',{className:'generator-set'},h('div',{className:'generator-set-head'},h('label',{},'Data type',preset),remove),h('div',{className:'generator-fields'},h('label',{className:'generator-pattern'},'Pattern',pattern),h('label',{},'Cards',count),h('label',{className:'generator-tag-name'},'Auto-tag name',tagName),h('label',{},'Color',tagColor)));
 sets.push(item);refreshSets()};
 addSet('phone');addSet('code');
 autoTag.onchange=()=>sets.forEach(s=>{s.tagName.disabled=!autoTag.checked;s.tagColor.disabled=!autoTag.checked});

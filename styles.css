@@ -154,7 +154,12 @@ kbd{font:700 11px var(--mono);border:1px solid var(--border-md);border-bottom-wi
 .generator-fields label:nth-child(2){grid-column:span 2}
 .generator-fields input[type=number],.generator-fields input:not([type=checkbox]),.generator-fields select{width:100%;color:var(--text-pri)}
 .generator-fields input[type=checkbox]{width:16px;min-height:16px;padding:0;accent-color:var(--accent)}
-.generator-fields .generator-check{flex-direction:row;align-items:center;color:var(--text-pri);font-size:13px}
+.generator-checks .generator-check{display:inline-flex;flex-direction:row;align-items:center;gap:8px;color:var(--text-pri);font-size:13px;cursor:pointer}
+.generator-checks .generator-check input[type=checkbox]{appearance:none;-webkit-appearance:none;display:grid;place-items:center;width:17px;height:17px;min-height:17px;flex:none;margin:0;padding:0;border:1px solid var(--border-md);border-radius:4px;background:var(--surface);cursor:pointer}
+.generator-checks .generator-check input[type=checkbox]::after{content:"";width:4px;height:8px;border:solid #111;border-width:0 2px 2px 0;transform:rotate(45deg) scale(0);transition:transform .1s}
+.generator-checks .generator-check input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+.generator-checks .generator-check input[type=checkbox]:checked::after{transform:rotate(45deg) scale(1)}
+.generator-checks .generator-check input[type=checkbox]:focus-visible{outline:2px solid var(--text-pri);outline-offset:2px}
 .generator-set{padding:10px;margin:8px 0;border:1px solid var(--border);border-radius:var(--radius-sm);background:rgba(255,255,255,.025)}
 .generator-set-head{display:flex;align-items:flex-end;gap:10px;margin-bottom:8px}
 .generator-set-head label{display:flex;flex:1;flex-direction:column;gap:5px;color:var(--text-sec);font-size:12px}
