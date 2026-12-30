@@ -1,5 +1,5 @@
 (()=>{
-const{graphemes,compress,expand,diff,csv,validate,merge}=MPH,KEY='mph-data';
+const{graphemes,compress,expand,diff,csv,generate,validate,merge}=MPH,KEY='mph-data';
 const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function h(tag,props={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k.startsWith('on'))e[k]=v;else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==false&&x!==undefined));return e}
 const btn=(label,fn,cls='')=>h('button',{type:'button',className:cls,onclick:fn},label);
@@ -85,7 +85,17 @@ bulkToolbar.replaceChildren(...[selectVisible,h('span',{className:'selection-cou
 const body=rows.length?h('ol',{className:'cards'+(cardView==='grid'?' mode-grid':'')},rows.map(({c,index})=>row(c,index))):!w.cards.length?h('div',{className:'empty'},h('h3',{},'This walk is empty'),h('p',{},'Add your first card, or try an example to see tokens at work.'),btn('Add example cards',()=>addMany(['081-234-5678','089-234-5670','PIN 2345','Room 2345']))):h('div',{className:'empty'},'No cards match these filters.');
 results.replaceChildren(h('p',{className:'result-count'},`Showing ${rows.length} of ${w.cards.length} cards`),body)}
 draw();
-return[h('div',{className:'row'},input,btn('Add card',add,'primary')),
+function openGenerator(){const templates={phone:'202-555-01##',code:'########',email:'person-####@ex\\ample.test',id:'ID-****'},preset=h('select',{'aria-label':'Test data preset'},[['phone','Test-safe US phone'],['code','Numeric code'],['email','Test email'],['id','Alphanumeric ID'],['custom','Custom pattern']].map(([value,label])=>h('option',{value},label)));
+const pattern=h('input',{value:templates.phone,'aria-label':'Data pattern'}),count=h('input',{type:'number',min:1,max:500,value:10,'aria-label':'Number of cards'}),unique=h('input',{type:'checkbox',checked:true,'aria-label':'Keep values unique in this walk'}),avoid=h('input',{type:'checkbox','aria-label':'Avoid ambiguous characters'}),preview=h('div',{className:'generator-preview','aria-live':'polite'});
+preset.onchange=e=>{if(templates[e.target.value])pattern.value=templates[e.target.value]};
+const options=()=>({unique:unique.checked,avoidAmbiguous:avoid.checked,existing:unique.checked?w.cards.map(c=>c.text):[]});
+const showError=e=>preview.replaceChildren(h('p',{className:'generator-error',role:'alert'},e.message));
+const previewSample=()=>{try{const n=Math.min(5,Number(count.value)),values=generate(pattern.value,n,options());preview.replaceChildren(h('p',{},`Preview${Number(count.value)>n?' (first '+n+')':''}`),h('ul',{},values.map(value=>h('li',{dir:'auto'},value))))}catch(e){showError(e)}};
+const dialog=h('dialog',{className:'generator-dialog'},h('h2',{},'Generate test data'),h('p',{className:'generator-help'},'Use # for a digit, A for uppercase, a for lowercase, and * for a letter or digit. Prefixes and separators stay as typed; use \\ to make a placeholder literal.'),h('p',{className:'generator-help'},'The phone preset uses the fictional 202-555-01xx test range.'),
+h('div',{className:'generator-fields'},h('label',{},'Preset',preset),h('label',{},'Pattern',pattern),h('label',{},'Number of cards (1–500)',count),h('label',{className:'generator-check'},unique,'Keep values unique in this walk'),h('label',{className:'generator-check'},avoid,'Avoid ambiguous characters (0/O, 1/I/l)')),
+preview,h('div',{className:'generator-actions'},btn('Cancel',()=>dialog.close()),btn('Preview sample',previewSample),btn('Generate and add',()=>{try{const values=generate(pattern.value,Number(count.value),options());w.cards.push(...values.map(text=>({id:uid(),text:MPH.nfc(text),tags:[]})));dialog.close();change();toast(`${values.length} test card${values.length===1?'':'s'} added`)}catch(e){showError(e)}},'primary')));
+dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal()}
+return[h('div',{className:'row'},input,btn('Add card',add,'primary'),btn('Generate test data',openGenerator)),
 h('section',{className:'utility-panel import-panel'},h('h2',{},'Paste or import'),paste,h('div',{className:'row'},delim,custom,btn('Preview',()=>{const d={'New line':/\r?\n/,Comma:',',Tab:'\t',Space:/ +/,Custom:custom.value}[delim.value];if(d==='')return warn('Enter a custom delimiter.');preview(paste.value.split(d))})),h('label',{className:'file-import'},'Import file ',file),out),
 tagManager,filters,bulkToolbar,results]}
 
