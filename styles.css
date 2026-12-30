@@ -1,4 +1,4 @@
-:root{--bg:#2b2b2b;--card-dark:#111;--surface:#1f1f1f;--border:rgba(255,255,255,.07);--border-md:rgba(255,255,255,.11);--text-pri:#f0f0f0;--text-sec:rgba(255,255,255,.55);--accent:#c97f50;--clr-green:#6ca965;--clr-yellow:#c8b653;--clr-gray:#787c7f;--token:#b9a4f0;--radius:18px;--radius-sm:10px;--ui:Inter,system-ui,sans-serif;--mono:'Space Mono',monospace}
+:root{--bg:#2b2b2b;--card-dark:#111;--surface:#1f1f1f;--border:rgba(255,255,255,.07);--border-md:rgba(255,255,255,.11);--text-pri:#f0f0f0;--text-sec:rgba(255,255,255,.55);--accent:#c97f50;--danger:#df827b;--clr-green:#6ca965;--clr-yellow:#c8b653;--clr-gray:#787c7f;--token:#b9a4f0;--radius:18px;--radius-sm:10px;--ui:Inter,system-ui,sans-serif;--mono:'Space Mono',monospace}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text-pri);font:15px/1.5 var(--ui);-webkit-font-smoothing:antialiased;color-scheme:dark}
 [hidden]{display:none!important}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;align-items:center}
@@ -6,6 +6,10 @@ input,select,textarea,button{font:inherit;color:inherit;background:var(--surface
 input:not([type=checkbox]),textarea{font-family:var(--mono)}textarea{width:100%}.row>input,.list input{flex:1 1 180px;min-width:0}
 :focus-visible{outline:2px solid var(--text-pri);outline-offset:2px}
 button.primary,button.active{background:var(--text-pri);color:#111;font-weight:600}
+button.secondary{background:var(--surface);color:var(--text-pri);border-color:var(--border-md)}
+button.danger{color:var(--danger);border-color:transparent}
+button.danger:hover{background:rgba(223,130,123,.1);border-color:rgba(223,130,123,.45)}
+button:disabled{opacity:.45;cursor:not-allowed}
 h2{font:700 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-sec);margin:22px 0 8px}
 .list{padding-left:24px}.list li{margin:6px 0}ul.list{list-style:none;padding:0}ul.list li,.list li:has(input){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .grow{flex:1;overflow-wrap:anywhere}.line{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);color:var(--text-pri)}
@@ -141,7 +145,7 @@ kbd{font:700 11px var(--mono);border:1px solid var(--border-md);border-bottom-wi
   .bulk-toolbar{gap:6px;padding:8px}
 }
 
-.generator-dialog{width:min(560px,calc(100vw - 24px));max-width:560px;max-height:85vh;overflow:auto;padding:20px}
+.generator-dialog{width:min(680px,calc(100vw - 32px));max-width:680px;max-height:85vh;overflow:auto;padding:20px}
 .generator-dialog h2{margin:0 0 8px;color:var(--text-pri);font:600 19px var(--ui);letter-spacing:normal;text-transform:none}
 .generator-help{margin:6px 0;color:var(--text-sec);font-size:13px}
 .generator-checks{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0}
@@ -152,8 +156,11 @@ kbd{font:700 11px var(--mono);border:1px solid var(--border-md);border-bottom-wi
 .generator-fields input[type=checkbox]{width:16px;min-height:16px;padding:0;accent-color:var(--accent)}
 .generator-fields .generator-check{flex-direction:row;align-items:center;color:var(--text-pri);font-size:13px}
 .generator-set{padding:10px;margin:8px 0;border:1px solid var(--border);border-radius:var(--radius-sm);background:rgba(255,255,255,.025)}
-.generator-set .generator-fields{grid-template-columns:minmax(90px,1fr) minmax(130px,1.5fr) 60px minmax(90px,1fr) 44px auto;align-items:end;gap:8px;margin:0}
-.generator-set .generator-fields label:nth-child(2){grid-column:auto}
+.generator-set-head{display:flex;align-items:flex-end;gap:10px;margin-bottom:8px}
+.generator-set-head label{display:flex;flex:1;flex-direction:column;gap:5px;color:var(--text-sec);font-size:12px}
+.generator-set-head select{width:100%;color:var(--text-pri)}
+.generator-set .generator-fields{grid-template-columns:minmax(0,1.5fr) minmax(70px,.7fr) minmax(0,1.2fr) 48px;align-items:end;gap:8px;margin:0}
+.generator-set .generator-fields label{grid-column:auto}
 .generator-set .generator-fields input[type=color]{height:38px;padding:3px}
 .generator-set .generator-fields button{min-height:38px;padding:4px 8px;font-size:12px}
 .generator-set .generator-fields input:disabled{opacity:.5}
@@ -169,5 +176,7 @@ kbd{font:700 11px var(--mono);border:1px solid var(--border-md);border-bottom-wi
   .generator-dialog{padding:16px}
   .generator-fields{grid-template-columns:1fr}
   .generator-fields label:nth-child(2){grid-column:auto}
+  .generator-set .generator-fields{grid-template-columns:minmax(0,1fr) 76px}
+  .generator-set .generator-pattern{grid-column:1/-1}
   .generator-actions button{flex:1}
 }
