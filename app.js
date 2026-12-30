@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s),uid=()=>Date.now().toString(36)+Math.random
 function h(tag,props={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k.startsWith('on'))e[k]=v;else if(k in e&&k!=='list')e[k]=v;else e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!==null&&x!==false&&x!==undefined));return e}
 const btn=(label,fn,cls='')=>h('button',{type:'button',className:cls,onclick:fn},label);
 const newWalk=name=>({id:uid(),name,cards:[],manual:[],off:[],names:{}});
-let db={v:1,walks:[],history:[]},locked=null,tab='cards',cur,query='',sort='order',session=null;
+let db={v:1,walks:[],history:[]},locked=null,tab='cards',cur,query='',walkQuery='',sort='order',session=null,exportOpen=false,exportFormat='walk-json';
 try{const raw=localStorage.getItem(KEY);if(raw){locked=raw;db=validate(JSON.parse(raw));locked=null}}catch(e){notice('Saved data could not be read ('+e.message+'). Nothing will be overwritten. Download it before resetting.')}
 if(!db.walks.length)db.walks.push(newWalk('My first walk'));cur=db.walks[0].id;
 function warn(msg){toast(msg)}
@@ -20,6 +20,11 @@ function icon(name,label,fn,cls='icon'){const b=btn('',fn,cls);b.innerHTML=`<svg
 const walk=()=>db.walks.find(w=>w.id===cur);
 const change=()=>{save();render()};
 function download(name,text){const a=h('a',{href:URL.createObjectURL(new Blob([text])),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function exportData(format){const w=walk(),slug=w.name.replace(/[\\/:*?"<>|]/g,'_');
+if(format==='walk-json')download(slug+'.json',JSON.stringify({v:1,walks:[w],history:db.history.filter(x=>x.walk===w.id)},null,1));
+else if(format==='all-json')download('mind-palace.json',JSON.stringify(db,null,1));
+else if(format==='csv')download(slug+'.csv','\uFEFF'+w.cards.map(c=>'"'+c.text.replace(/"/g,'""')+'"').join('\r\n'));
+else if(format==='txt')download(slug+'.txt',w.cards.map(c=>c.text).join('\n'))}
 const run=()=>compress(walk().cards.map(c=>c.text),walk());
 const SYM='◆●▲■★✚⬟♣♠♥';
 const symbol=i=>SYM[i%SYM.length]+(i<SYM.length?'':Math.floor(i/SYM.length)+1);
@@ -33,23 +38,22 @@ function weak(){const m={};for(const s of db.history.filter(x=>x.walk===cur))for
 let dragged=null;
 function cardsView(){const w=walk(),input=h('input',{dir:'auto',placeholder:'Add a card, then press Enter. Paste several lines to add them all.','aria-label':'New card'});
 const addMany=list=>{w.cards.push(...list.map(t=>({id:uid(),text:MPH.nfc(t)})));change();$('[aria-label="New card"]').focus()};
-const add=()=>{if(input.value)addMany([input.value])};input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()};
+const add=()=>{if(input.value.trim()){const text=input.value;input.value='';addMany([text])}};
+input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add()}};
 input.onpaste=e=>{const lines=e.clipboardData.getData('text').split(/\r?\n/).filter(x=>x);if(lines.length>1){e.preventDefault();addMany(lines);toast(lines.length+' cards added',true)}};
 const move=(i,to)=>{const[c]=w.cards.splice(i,1);w.cards.splice(to,0,c);change()};
 const row=(c,i)=>{const li=h('li',{className:'card',ondragstart:e=>{dragged=i;e.dataTransfer.setData('text/plain','')},ondragover:e=>{if(dragged!==null)e.preventDefault()},ondrop:e=>{if(dragged!==null){e.preventDefault();move(dragged,i)}},ondragend:()=>{dragged=null;li.draggable=false}});
 const grip=icon('grip','Drag to reorder',()=>{},'icon grip');grip.onpointerdown=()=>li.draggable=true;grip.onpointerup=()=>li.draggable=false;
-li.append(grip,h('span',{className:'num'},i+1),h('input',{value:c.text,dir:'auto','aria-label':'Card '+(i+1),onchange:e=>{c.text=MPH.nfc(e.target.value);save();side()}}),h('span',{className:'tools'},icon('up','Move up',()=>i&&move(i,i-1)),icon('down','Move down',()=>i<w.cards.length-1&&move(i,i+1)),icon('copy','Duplicate card',()=>{w.cards.splice(i+1,0,{id:uid(),text:c.text});change()}),icon('trash','Delete card',()=>{w.cards.splice(i,1);change();toast('Card deleted',true)})));return li};
+li.append(grip,h('span',{className:'num'},i+1),h('input',{value:c.text,dir:'auto','aria-label':'Card '+(i+1),onchange:e=>{c.text=MPH.nfc(e.target.value);save();side()},onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}else if(e.key==='Escape'){e.target.value=c.text;e.target.blur()}}}),h('span',{className:'tools'},icon('up','Move up',()=>i&&move(i,i-1)),icon('down','Move down',()=>i<w.cards.length-1&&move(i,i+1)),icon('copy','Duplicate card',()=>{w.cards.splice(i+1,0,{id:uid(),text:c.text});change()}),icon('trash','Delete card',()=>{w.cards.splice(i,1);change();toast('Card deleted',true)})));return li};
 const paste=h('textarea',{dir:'auto',rows:4,'aria-label':'Text to paste'}),custom=h('input',{placeholder:'Custom delimiter','aria-label':'Custom delimiter'}),delim=h('select',{'aria-label':'Delimiter'},['New line','Comma','Tab','Space','Custom'].map(x=>h('option',{},x))),out=h('div');
 const preview=items=>{items=items.map(MPH.nfc).filter(x=>x!=='');out.replaceChildren(h('p',{},items.length+' cards to add'),h('ol',{},items.map(x=>h('li',{dir:'auto'},x))),items.length?btn('Add these cards',()=>{w.cards.push(...items.map(text=>({id:uid(),text})));change()},'primary'):'')};
 const file=h('input',{type:'file',accept:'.txt,.csv,.tsv,.json','aria-label':'Import file',onchange:async()=>{const f=file.files[0];if(!f)return;try{const text=await f.text();
 if(/\.json$/i.test(f.name)){const inc=validate(JSON.parse(text)),same=inc.walks.filter(x=>db.walks.some(y=>y.id===x.id)).length;if(await ask('Import backup?',`${inc.walks.length} walk(s) and ${inc.history.length} attempt(s).`+(same?` This overwrites ${same} existing walk(s).`:''),'Import')){db=merge(db,inc);change();toast('Backup imported',true)}}
 else if(/\.[ct]sv$/i.test(f.name)){const rows=csv(text,/tsv$/i.test(f.name)?'\t':',');if(!rows.length)throw new Error('The file is empty.');const col=h('select',{'aria-label':'Column'},rows[0].map((v,i)=>h('option',{value:i},`Column ${i+1}: ${v}`))),head=h('input',{type:'checkbox'});const go=()=>{preview(rows.slice(head.checked?1:0).map(r=>r[col.value]||''));out.prepend(col,h('label',{},head,' First row is a header'))};col.onchange=head.onchange=go;go()}
 else preview(text.replace(/^\uFEFF/,'').split(/\r?\n/))}catch(e){warn('Import failed: '+e.message)}}});
-const slug=w.name.replace(/[\\/:*?"<>|]/g,'_');
 return[h('div',{className:'row'},input,btn('Add card',add,'primary')),
-w.cards.length?h('ol',{className:'cards'},w.cards.map(row)):h('div',{className:'empty'},h('h3',{},'This walk is empty'),h('p',{},'Add your first card, or try an example to see tokens at work.'),btn('Add example cards',()=>addMany(['081-234-5678','089-234-5670','PIN 2345','Room 2345']))),
-h('details',{},h('summary',{},'Paste or import'),paste,h('div',{className:'row'},delim,custom,btn('Preview',()=>{const d={'New line':/\r?\n/,Comma:',',Tab:'\t',Space:/ +/,Custom:custom.value}[delim.value];if(d==='')return warn('Enter a custom delimiter.');preview(paste.value.split(d))})),file,out),
-h('details',{},h('summary',{},'Export'),h('div',{className:'row'},btn('This walk (JSON)',()=>download(slug+'.json',JSON.stringify({v:1,walks:[w],history:db.history.filter(x=>x.walk===w.id)},null,1))),btn('Everything (JSON)',()=>download('mind-palace.json',JSON.stringify(db,null,1))),btn('Cards (CSV)',()=>download(slug+'.csv','\uFEFF'+w.cards.map(c=>'"'+c.text.replace(/"/g,'""')+'"').join('\r\n'))),btn('Cards (TXT)',()=>download(slug+'.txt',w.cards.map(c=>c.text).join('\n')))))]}
+h('section',{className:'utility-panel import-panel'},h('h2',{},'Paste or import'),paste,h('div',{className:'row'},delim,custom,btn('Preview',()=>{const d={'New line':/\r?\n/,Comma:',',Tab:'\t',Space:/ +/,Custom:custom.value}[delim.value];if(d==='')return warn('Enter a custom delimiter.');preview(paste.value.split(d))})),h('label',{className:'file-import'},'Import file ',file),out),
+w.cards.length?h('ol',{className:'cards'},w.cards.map(row)):h('div',{className:'empty'},h('h3',{},'This walk is empty'),h('p',{},'Add your first card, or try an example to see tokens at work.'),btn('Add example cards',()=>addMany(['081-234-5678','089-234-5670','PIN 2345','Room 2345'])))]}
 
 function compressView(){const w=walk(),r=run(),score=weak(),body=h('div');
 const manual=h('input',{dir:'auto',placeholder:'Text to turn into a token','aria-label':'Manual token'});
@@ -76,7 +80,7 @@ const x=s.q[s.at],input=h('input',{dir:'auto',autocomplete:'off',autocapitalize:
 const next=()=>{if(++s.at>=s.q.length){s.accuracy=s.items.reduce((a,b)=>a+b.score,0)/s.items.length;s.seconds=Math.round((Date.now()-s.t0)/1000);db.history.push({id:uid(),walk:s.walk,date:new Date().toISOString(),mode:s.mode,accuracy:s.accuracy,seconds:s.seconds,items:s.items,mistakes:s.mistakes});save()}render()};
 const check=()=>{if(done)return next();done=true;const d=diff(x.answer,input.value);s.items.push({kind:x.kind,key:x.key,score:d.score});if(d.score<1)s.mistakes.push({kind:x.kind,expected:x.answer,typed:input.value});input.readOnly=true;go.textContent='Next';out.replaceChildren(show(d.ops),h('p',{},d.score===1?'Correct':Math.round(d.score*100)+'% match'))};
 const go=btn('Check',check,'primary');input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();check()}};setTimeout(()=>input.focus());
-return[h('progress',{max:s.q.length,value:s.at,'aria-label':'Progress'}),h('h2',{},x.kind==='token'?'Stage 1: what does this token stand for?':`Stage 2: card ${x.i+1} of ${s.r.cards.length}`),x.kind==='token'?h('p',{className:'big'},symbol(x.t.id)+' '+x.t.name):'',h('div',{className:'row'},input,go),out,quit]}
+return[h('div',{className:'row'},h('progress',{style:'flex:1',max:s.q.length,value:s.at,'aria-label':'Progress'}),h('span',{className:'num'},`${s.at+1} / ${s.q.length}`)),h('h2',{},x.kind==='token'?'Stage 1: what does this token stand for?':`Stage 2: card ${x.i+1} of ${s.r.cards.length}`),x.kind==='token'?h('p',{className:'big'},symbol(x.t.id)+' '+(x.t.name||'unnamed token')):'',h('div',{className:'row'},input,go),out,quit]}
 
 const bar=(label,v,max,text)=>h('div',{className:'bar'},h('span',{dir:'auto'},label),h('i',{},h('b',{style:`width:${max?v/max*100:0}%`})),h('span',{className:'num'},text??v));
 function statsView(){const w=walk(),r=run(),hist=db.history.filter(x=>x.walk===cur),score=weak(),mix={};r.orig.flat().forEach(g=>mix[scriptOf(g)]=(mix[scriptOf(g)]||0)+1);
@@ -93,16 +97,37 @@ h('h2',{},'Attempts: accuracy and time'),hist.length?hist.slice(-15).map(x=>bar(
 h('h2',{},'Weakest cards and tokens'),weakest.map(([l,v])=>bar(l,v,1,Math.round(v*100)+'%'))]}
 
 function side(){const w=walk(),r=run();
-$('#walks').replaceChildren(...db.walks.map(x=>h('button',{type:'button',className:x.id===cur?'walk active':'walk',onclick:()=>{cur=x.id;session=null;query='';render()}},h('span',{dir:'auto'},x.name),h('small',{},x.cards.length))));
+const visible=db.walks.filter(x=>x.name.toLowerCase().includes(walkQuery));
+$('#walks').replaceChildren(...(visible.length?visible:[]).map(x=>h('button',{type:'button',className:x.id===cur?'walk active':'walk',onclick:()=>{cur=x.id;session=null;query='';render()}},h('span',{dir:'auto'},x.name),h('small',{},x.cards.length))));
+if(!visible.length)$('#walks').append(h('p',{className:'hint'},'No matching walks'));
 $('#summary').replaceChildren(...[[w.cards.length,'cards'],[r.tokens.length,'tokens'],[(r.before?Math.round((1-r.after/r.before)*100):0)+'%','estimated saving']].map(([v,l])=>h('div',{},h('b',{},v),h('span',{},l))))}
 function newOne(x){db.walks.push(x);cur=x.id;tab='cards';session=null;change();const t=$('.title');t.focus();t.select()}
 function render(){const w=walk();
+const walkSearch=$('#walk-search');
+walkSearch.value=walkQuery;
+walkSearch.oninput=e=>{walkQuery=e.target.value.trim().toLowerCase();side()};
 $('#new').onclick=()=>newOne(newWalk('Untitled walk'));
 $('#bar').replaceChildren(h('input',{className:'title',value:w.name,dir:'auto','aria-label':'Walk name',onchange:e=>{w.name=e.target.value.trim()||'Untitled walk';e.target.value=w.name;save();side()},onkeydown:e=>{if(e.key==='Enter')e.target.blur()}}),
 icon('undo','Undo (Ctrl+Z)',undo),icon('copy','Duplicate walk',()=>{const x={...structuredClone(w),id:uid(),name:w.name+' (copy)'};x.cards.forEach(c=>c.id=uid());newOne(x)}),
 icon('trash','Delete walk',async()=>{if(await ask('Delete this walk?',`"${w.name}" and its practice history will be removed.`,'Delete')){db.walks=db.walks.filter(x=>x!==w);db.history=db.history.filter(x=>x.walk!==w.id);if(!db.walks.length)db.walks.push(newWalk('My first walk'));cur=db.walks[0].id;session=null;change();toast('Walk deleted',true)}}));
-$('#tabs').replaceChildren(...['cards','compress','practice','stats'].map(t=>btn(t[0].toUpperCase()+t.slice(1),()=>{tab=t;render()},t===tab?'active':'')));
+const tabs=$('#tabs');
+tabs.replaceChildren(...['cards','compress','practice','stats'].map(t=>btn(t[0].toUpperCase()+t.slice(1),()=>{tab=t;exportOpen=false;render()},t===tab?'active':'')));
+const exportButton=btn('Export',()=>{exportOpen=!exportOpen;render()},'export-trigger');
+exportButton.id='export-trigger';
+exportButton.setAttribute('aria-expanded',String(exportOpen));
+exportButton.setAttribute('aria-haspopup','dialog');
+const format=h('select',{'aria-label':'Export format'},[['walk-json','This walk (JSON)'],['all-json','Everything (JSON)'],['csv','Cards (CSV)'],['txt','Cards (TXT)']].map(([value,label])=>h('option',{value,selected:value===exportFormat},label)));
+format.onchange=e=>{exportFormat=e.target.value};
+const picker=h('div',{className:'export-picker',role:'dialog','aria-label':'Export options',hidden:!exportOpen},h('label',{},'Format',format),btn('Download',()=>{exportData(exportFormat);exportOpen=false;render()},'primary'));
+tabs.append(exportButton,picker);
 side();$('#view').replaceChildren(...[{cards:cardsView,compress:compressView,practice:practiceView,stats:statsView}[tab]()].flat(3).filter(Boolean))}
-document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('dialog'))return;if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='/'){e.preventDefault();tab='compress';render();$('[type=search]').focus()}else if(e.key==='n'){e.preventDefault();tab='cards';render();$('[aria-label="New card"]').focus()}});
+document.addEventListener('pointerdown',e=>{if(exportOpen&&!e.target.closest?.('#tabs .export-picker, #tabs .export-trigger')){exportOpen=false;$('.export-picker').hidden=true;$('#export-trigger').setAttribute('aria-expanded','false')}});
+document.addEventListener('keydown',e=>{
+if(e.key==='Escape'){if(exportOpen){exportOpen=false;$('.export-picker').hidden=true;$('#export-trigger').setAttribute('aria-expanded','false')}if(e.target.matches('input,select,textarea'))e.target.blur();$('#toast').hidden=true;return}
+if(e.target.matches('input,textarea,select')||$('dialog'))return;
+if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}
+else if(e.key==='/' ){e.preventDefault();tab='compress';render();$('[type=search]').focus()}
+else if(e.key==='n'){e.preventDefault();tab='cards';render();$('[aria-label="New card"]').focus()}
+});
 render();
 })();
