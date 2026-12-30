@@ -5,10 +5,18 @@ function h(tag,props={},...kids){const e=document.createElement(tag);for(const[k
 const btn=(label,fn,cls='')=>h('button',{type:'button',className:cls,onclick:fn},label);
 const newWalk=name=>({id:uid(),name,cards:[],manual:[],off:[],names:{}});
 let db={v:1,walks:[],history:[]},locked=null,tab='cards',cur,query='',sort='order',session=null;
-try{const raw=localStorage.getItem(KEY);if(raw){locked=raw;db=validate(JSON.parse(raw));locked=null}}catch(e){warn('Saved data could not be read ('+e.message+'). Nothing will be overwritten. Download it before resetting.')}
+try{const raw=localStorage.getItem(KEY);if(raw){locked=raw;db=validate(JSON.parse(raw));locked=null}}catch(e){notice('Saved data could not be read ('+e.message+'). Nothing will be overwritten. Download it before resetting.')}
 if(!db.walks.length)db.walks.push(newWalk('My first walk'));cur=db.walks[0].id;
-function warn(msg){const n=$('#notice');n.replaceChildren(msg);n.hidden=false;if(locked)n.append(btn('Download saved data',()=>download('mph-damaged.txt',locked)),btn('Reset storage',()=>{if(confirm('Replace the unreadable data?')){locked=null;n.hidden=true;save()}}))}
-function save(){if(locked)return;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){warn('Could not save: storage is full or blocked. Your changes are only in this tab, so export everything now.')}}
+function warn(msg){toast(msg)}
+let timer;
+function toast(msg,undoable){const n=$('#toast');n.replaceChildren(h('span',{},msg),undoable?btn('Undo',undo):'');n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,6000)}
+function notice(msg){const n=$('#notice');n.replaceChildren(msg);n.hidden=false;if(locked)n.append(btn('Download saved data',()=>download('mph-damaged.txt',locked)),btn('Reset storage',async()=>{if(await ask('Reset storage?','The unreadable data will be replaced.','Reset')){locked=null;n.hidden=true;save()}}))}
+function ask(title,text,ok){return new Promise(res=>{const d=h('dialog',{},h('h3',{},title),h('p',{},text),h('form',{method:'dialog',className:'row end'},h('button',{value:''},'Cancel'),h('button',{value:'y',className:'primary'},ok)));d.onclose=()=>{res(d.returnValue==='y');d.remove()};document.body.append(d);d.showModal()})}
+const past=[];let prev=JSON.stringify(db);
+function save(){const now=JSON.stringify(db);if(now!==prev){past.push(prev);if(past.length>30)past.shift();prev=now}if(locked)return;try{localStorage.setItem(KEY,now);$('#notice').hidden=true}catch(e){notice('Could not save: storage is full or blocked. Your changes are only in this tab, so export everything now.')}}
+function undo(){if(!past.length)return toast('Nothing to undo');const history=db.history;db=JSON.parse(past.pop());db.history=[...new Map([...db.history,...history].map(x=>[x.id,x])).values()];prev=JSON.stringify(db);try{if(!locked)localStorage.setItem(KEY,prev)}catch(e){notice('Could not save the undo. Export now.')}if(!walk())cur=db.walks[0].id;session=null;$('#toast').hidden=true;render()}
+const ICON={up:'M12 19V5M6 11l6-6 6 6',down:'M12 5v14M6 13l6 6 6-6',copy:'M9 9h11v11H9zM5 15H4V4h11v1',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',plus:'M12 5v14M5 12h14',undo:'M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3',grip:'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01'};
+function icon(name,label,fn,cls='icon'){const b=btn('',fn,cls);b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[name]}"/></svg>`;b.title=label;b.setAttribute('aria-label',label);return b}
 const walk=()=>db.walks.find(w=>w.id===cur);
 const change=()=>{save();render()};
 function download(name,text){const a=h('a',{href:URL.createObjectURL(new Blob([text])),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -22,18 +30,24 @@ const scripts=['Latin','Thai','Arabic','Han','Cyrillic'].map(n=>[n,new RegExp('\
 const scriptOf=g=>/\p{Nd}/u.test(g)?'Digit':/\p{Extended_Pictographic}/u.test(g)?'Emoji':(scripts.find(s=>s[1].test(g))||['Other'])[0];
 function weak(){const m={};for(const s of db.history.filter(x=>x.walk===cur))for(const i of s.items){(m[i.key]||=[]).push(i.score)}return k=>m[k]?m[k].reduce((a,b)=>a+b)/m[k].length:null}
 
-function cardsView(){const w=walk(),input=h('input',{dir:'auto',placeholder:'New card','aria-label':'New card'});
-const add=()=>{if(input.value){w.cards.push({id:uid(),text:MPH.nfc(input.value)});change();$('[aria-label="New card"]').focus()}};input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()};
-const move=(i,d)=>{const[c]=w.cards.splice(i,1);w.cards.splice(i+d,0,c);change()};
+let dragged=null;
+function cardsView(){const w=walk(),input=h('input',{dir:'auto',placeholder:'Add a card, then press Enter. Paste several lines to add them all.','aria-label':'New card'});
+const addMany=list=>{w.cards.push(...list.map(t=>({id:uid(),text:MPH.nfc(t)})));change();$('[aria-label="New card"]').focus()};
+const add=()=>{if(input.value)addMany([input.value])};input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()};
+input.onpaste=e=>{const lines=e.clipboardData.getData('text').split(/\r?\n/).filter(x=>x);if(lines.length>1){e.preventDefault();addMany(lines);toast(lines.length+' cards added',true)}};
+const move=(i,to)=>{const[c]=w.cards.splice(i,1);w.cards.splice(to,0,c);change()};
+const row=(c,i)=>{const li=h('li',{className:'card',ondragstart:e=>{dragged=i;e.dataTransfer.setData('text/plain','')},ondragover:e=>{if(dragged!==null)e.preventDefault()},ondrop:e=>{if(dragged!==null){e.preventDefault();move(dragged,i)}},ondragend:()=>{dragged=null;li.draggable=false}});
+const grip=icon('grip','Drag to reorder',()=>{},'icon grip');grip.onpointerdown=()=>li.draggable=true;grip.onpointerup=()=>li.draggable=false;
+li.append(grip,h('span',{className:'num'},i+1),h('input',{value:c.text,dir:'auto','aria-label':'Card '+(i+1),onchange:e=>{c.text=MPH.nfc(e.target.value);save();side()}}),h('span',{className:'tools'},icon('up','Move up',()=>i&&move(i,i-1)),icon('down','Move down',()=>i<w.cards.length-1&&move(i,i+1)),icon('copy','Duplicate card',()=>{w.cards.splice(i+1,0,{id:uid(),text:c.text});change()}),icon('trash','Delete card',()=>{w.cards.splice(i,1);change();toast('Card deleted',true)})));return li};
 const paste=h('textarea',{dir:'auto',rows:4,'aria-label':'Text to paste'}),custom=h('input',{placeholder:'Custom delimiter','aria-label':'Custom delimiter'}),delim=h('select',{'aria-label':'Delimiter'},['New line','Comma','Tab','Space','Custom'].map(x=>h('option',{},x))),out=h('div');
 const preview=items=>{items=items.map(MPH.nfc).filter(x=>x!=='');out.replaceChildren(h('p',{},items.length+' cards to add'),h('ol',{},items.map(x=>h('li',{dir:'auto'},x))),items.length?btn('Add these cards',()=>{w.cards.push(...items.map(text=>({id:uid(),text})));change()},'primary'):'')};
 const file=h('input',{type:'file',accept:'.txt,.csv,.tsv,.json','aria-label':'Import file',onchange:async()=>{const f=file.files[0];if(!f)return;try{const text=await f.text();
-if(/\.json$/i.test(f.name)){const inc=validate(JSON.parse(text)),same=inc.walks.filter(x=>db.walks.some(y=>y.id===x.id)).length;if(confirm(`Import ${inc.walks.length} walk(s) and ${inc.history.length} attempt(s)?`+(same?` This OVERWRITES ${same} existing walk(s).`:''))){db=merge(db,inc);change()}}
+if(/\.json$/i.test(f.name)){const inc=validate(JSON.parse(text)),same=inc.walks.filter(x=>db.walks.some(y=>y.id===x.id)).length;if(await ask('Import backup?',`${inc.walks.length} walk(s) and ${inc.history.length} attempt(s).`+(same?` This overwrites ${same} existing walk(s).`:''),'Import')){db=merge(db,inc);change();toast('Backup imported',true)}}
 else if(/\.[ct]sv$/i.test(f.name)){const rows=csv(text,/tsv$/i.test(f.name)?'\t':',');if(!rows.length)throw new Error('The file is empty.');const col=h('select',{'aria-label':'Column'},rows[0].map((v,i)=>h('option',{value:i},`Column ${i+1}: ${v}`))),head=h('input',{type:'checkbox'});const go=()=>{preview(rows.slice(head.checked?1:0).map(r=>r[col.value]||''));out.prepend(col,h('label',{},head,' First row is a header'))};col.onchange=head.onchange=go;go()}
 else preview(text.replace(/^\uFEFF/,'').split(/\r?\n/))}catch(e){warn('Import failed: '+e.message)}}});
 const slug=w.name.replace(/[\\/:*?"<>|]/g,'_');
 return[h('div',{className:'row'},input,btn('Add card',add,'primary')),
-h('ol',{className:'list'},w.cards.map((c,i)=>h('li',{},h('input',{value:c.text,dir:'auto','aria-label':'Card '+(i+1),onchange:e=>{c.text=MPH.nfc(e.target.value);change()}}),btn('↑',()=>i&&move(i,-1)),btn('↓',()=>i<w.cards.length-1&&move(i,1)),btn('Delete',()=>{w.cards.splice(i,1);change()})))),
+w.cards.length?h('ol',{className:'cards'},w.cards.map(row)):h('div',{className:'empty'},h('h3',{},'This walk is empty'),h('p',{},'Add your first card, or try an example to see tokens at work.'),btn('Add example cards',()=>addMany(['081-234-5678','089-234-5670','PIN 2345','Room 2345']))),
 h('details',{},h('summary',{},'Paste or import'),paste,h('div',{className:'row'},delim,custom,btn('Preview',()=>{const d={'New line':/\r?\n/,Comma:',',Tab:'\t',Space:/ +/,Custom:custom.value}[delim.value];if(d==='')return warn('Enter a custom delimiter.');preview(paste.value.split(d))})),file,out),
 h('details',{},h('summary',{},'Export'),h('div',{className:'row'},btn('This walk (JSON)',()=>download(slug+'.json',JSON.stringify({v:1,walks:[w],history:db.history.filter(x=>x.walk===w.id)},null,1))),btn('Everything (JSON)',()=>download('mind-palace.json',JSON.stringify(db,null,1))),btn('Cards (CSV)',()=>download(slug+'.csv','\uFEFF'+w.cards.map(c=>'"'+c.text.replace(/"/g,'""')+'"').join('\r\n'))),btn('Cards (TXT)',()=>download(slug+'.txt',w.cards.map(c=>c.text).join('\n')))))]}
 
@@ -45,8 +59,8 @@ const toks=r.tokens.filter(t=>match(t.chunk+' '+t.name+' '+scriptOf(graphemes(t.
 const by={saving:(a,b)=>b.saving-a.saving,frequency:(a,b)=>b.n-a.n,token:(a,b)=>(a.name||a.chunk).localeCompare(b.name||b.chunk),script:(a,b)=>scriptOf(graphemes(a.chunk)[0]).localeCompare(scriptOf(graphemes(b.chunk)[0])),weak:(a,b)=>(score(a.chunk)??2)-(score(b.chunk)??2)}[sort];if(by)toks.sort(by);
 let rows=r.cards.map((c,i)=>({c,i,id:w.cards[i].id}));if(sort==='weak')rows.sort((a,b)=>(score(a.id)??2)-(score(b.id)??2));
 rows=rows.filter(x=>match(w.cards[x.i].text+' '+x.c.map(y=>typeof y==='string'?'':r.tokens[y.t].name).join(' ')));
-body.replaceChildren(h('h2',{},'Tokens'),r.tokens.length?h('ul',{className:'list'},toks.map(t=>h('li',{},chip(t),h('span',{className:'grow',dir:'auto'},t.chunk),h('span',{className:t.saving<0?'warnt':'num'},`used ${t.n}, saving ${t.saving}`),btn('Rename',()=>{const n=prompt('Token name (blank to clear)',t.name);if(n!==null){w.names[t.chunk]=n;change()}}),btn('Disable',()=>{w.manual=w.manual.filter(x=>x!==t.chunk);w.off.push(t.chunk);change()})))):h('p',{},'No token saves anything here, so the cards are unchanged.'),
-w.off.length?h('p',{},'Disabled: ',w.off.map(c=>btn('Enable '+c,()=>{w.off=w.off.filter(x=>x!==c);change()}))):'',h('h2',{},'Cards'),h('ol',{className:'list'},rows.map(x=>h('li',{value:x.i+1},line(x.c,r.tokens)))))};draw();
+body.replaceChildren(h('h2',{},'Tokens'),r.tokens.length?h('ul',{className:'list'},toks.map(t=>h('li',{},chip(t),h('span',{className:'grow',dir:'auto'},t.chunk),h('span',{className:t.saving<0?'warnt':'num'},`used ${t.n}, saving ${t.saving}`),h('input',{value:t.name,dir:'auto',placeholder:'Name it',className:'name','aria-label':'Name for '+t.chunk,onchange:e=>{t.name=w.names[t.chunk]=e.target.value;save();e.target.closest('li').querySelector('.chip').replaceWith(chip(t))}}),btn('Turn off',()=>{w.manual=w.manual.filter(x=>x!==t.chunk);w.off.push(t.chunk);change()})))):h('p',{},'No token saves anything here, so the cards are unchanged.'),
+w.off.length?h('p',{},'Disabled: ',w.off.map(c=>btn('Turn on '+c,()=>{w.off=w.off.filter(x=>x!==c);change()}))):'',h('h2',{},'Cards'),h('ol',{className:'list'},rows.map(x=>h('li',{value:x.i+1},line(x.c,r.tokens)))))};draw();
 return[h('p',{className:'num'},`Estimated load: ${r.before} before, ${r.after} after (including token list).`),h('div',{className:'row'},manual,btn('Create token',create)),
 h('div',{className:'row'},h('input',{type:'search',value:query,placeholder:'Search tokens and cards','aria-label':'Search',oninput:e=>{query=e.target.value;draw()}}),h('select',{'aria-label':'Sort',onchange:e=>{sort=e.target.value;draw()}},[['order','Original order'],['token','By token'],['saving','By saving'],['frequency','By frequency'],['script','By script'],['weak','Weakest first']].map(([v,l])=>h('option',{value:v,selected:v===sort},l)))),body]}
 
@@ -54,7 +68,7 @@ function start(mode){const w=walk(),r=run();if(!w.cards.length)return warn('Add 
 const q=[...(mode==='compressed'?r.tokens.map(t=>({kind:'token',key:t.chunk,t,answer:t.chunk})):[]),...w.cards.map((c,i)=>({kind:'card',key:c.id,i,answer:c.text}))];
 session={walk:cur,mode,r,q,at:-1,items:[],mistakes:[],t0:Date.now()};render()}
 function practiceView(){const s=session;
-if(!s||s.walk!==cur)return[h('p',{},'Study the walk, then recall it from memory. Time includes studying.'),h('div',{className:'row'},btn('Practise compressed',()=>start('compressed'),'primary'),btn('Practise raw',()=>start('raw'),'primary'))];
+if(!s||s.walk!==cur)return[h('p',{},'Study the walk, then recall it from memory. Time includes studying.'),h('div',{className:'modes'},[['compressed','Practise compressed','Learn the tokens, then the cards.'],['raw','Practise raw','Recall the cards exactly as written.']].map(([m,l,d])=>h('div',{className:'mode'},btn(l,()=>start(m),'primary'),h('p',{},d))))];
 const quit=btn('Stop without saving',()=>{session=null;render()});
 if(s.at<0)return[h('h2',{},'Study'),s.mode==='compressed'?h('ul',{},s.r.tokens.map(t=>h('li',{},chip(t),' = ',h('span',{dir:'auto'},t.chunk)))):'',h('ol',{},(s.mode==='raw'?s.r.orig:s.r.cards).map(c=>h('li',{},line(c,s.r.tokens)))),btn('Hide and start recall',()=>{s.at=0;render()},'primary'),quit];
 if(s.at>=s.q.length)return[h('h2',{},'Saved'),h('p',{},`Accuracy ${Math.round(s.accuracy*100)}% in ${s.seconds} s.`),btn('Done',()=>{session=null;render()},'primary')];
@@ -62,7 +76,7 @@ const x=s.q[s.at],input=h('input',{dir:'auto',autocomplete:'off',autocapitalize:
 const next=()=>{if(++s.at>=s.q.length){s.accuracy=s.items.reduce((a,b)=>a+b.score,0)/s.items.length;s.seconds=Math.round((Date.now()-s.t0)/1000);db.history.push({id:uid(),walk:s.walk,date:new Date().toISOString(),mode:s.mode,accuracy:s.accuracy,seconds:s.seconds,items:s.items,mistakes:s.mistakes});save()}render()};
 const check=()=>{if(done)return next();done=true;const d=diff(x.answer,input.value);s.items.push({kind:x.kind,key:x.key,score:d.score});if(d.score<1)s.mistakes.push({kind:x.kind,expected:x.answer,typed:input.value});input.readOnly=true;go.textContent='Next';out.replaceChildren(show(d.ops),h('p',{},d.score===1?'Correct':Math.round(d.score*100)+'% match'))};
 const go=btn('Check',check,'primary');input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();check()}};setTimeout(()=>input.focus());
-return[h('h2',{},x.kind==='token'?'Stage 1: what does this token stand for?':`Stage 2: card ${x.i+1} of ${s.r.cards.length}`),x.kind==='token'?h('p',{className:'big'},symbol(x.t.id)+' '+x.t.name):'',h('div',{className:'row'},input,go),out,quit]}
+return[h('progress',{max:s.q.length,value:s.at,'aria-label':'Progress'}),h('h2',{},x.kind==='token'?'Stage 1: what does this token stand for?':`Stage 2: card ${x.i+1} of ${s.r.cards.length}`),x.kind==='token'?h('p',{className:'big'},symbol(x.t.id)+' '+x.t.name):'',h('div',{className:'row'},input,go),out,quit]}
 
 const bar=(label,v,max,text)=>h('div',{className:'bar'},h('span',{dir:'auto'},label),h('i',{},h('b',{style:`width:${max?v/max*100:0}%`})),h('span',{className:'num'},text??v));
 function statsView(){const w=walk(),r=run(),hist=db.history.filter(x=>x.walk===cur),score=weak(),mix={};r.orig.flat().forEach(g=>mix[scriptOf(g)]=(mix[scriptOf(g)]||0)+1);
@@ -78,13 +92,17 @@ h('h2',{},'Attempts: accuracy and time'),hist.length?hist.slice(-15).map(x=>bar(
 ['raw','compressed'].map(m=>{const a=hist.filter(x=>x.mode===m);return a.length?h('p',{},`${m} average: ${Math.round(a.reduce((s,x)=>s+x.accuracy,0)/a.length*100)}%, ${Math.round(a.reduce((s,x)=>s+x.seconds,0)/a.length)} s over ${a.length} attempt(s)`):''}),
 h('h2',{},'Weakest cards and tokens'),weakest.map(([l,v])=>bar(l,v,1,Math.round(v*100)+'%'))]}
 
+function side(){const w=walk(),r=run();
+$('#walks').replaceChildren(...db.walks.map(x=>h('button',{type:'button',className:x.id===cur?'walk active':'walk',onclick:()=>{cur=x.id;session=null;query='';render()}},h('span',{dir:'auto'},x.name),h('small',{},x.cards.length))));
+$('#summary').replaceChildren(...[[w.cards.length,'cards'],[r.tokens.length,'tokens'],[(r.before?Math.round((1-r.after/r.before)*100):0)+'%','estimated saving']].map(([v,l])=>h('div',{},h('b',{},v),h('span',{},l))))}
+function newOne(x){db.walks.push(x);cur=x.id;tab='cards';session=null;change();const t=$('.title');t.focus();t.select()}
 function render(){const w=walk();
-$('#walks').replaceChildren(h('select',{'aria-label':'Walk',onchange:e=>{cur=e.target.value;session=null;render()}},db.walks.map(x=>h('option',{value:x.id,selected:x.id===cur},x.name))),
-btn('New',()=>{const n=prompt('Name the walk');if(n){const x=newWalk(n);db.walks.push(x);cur=x.id;change()}}),
-btn('Rename',()=>{const n=prompt('New name',w.name);if(n){w.name=n;change()}}),
-btn('Duplicate',()=>{const x={...structuredClone(w),id:uid(),name:w.name+' (copy)'};x.cards.forEach(c=>c.id=uid());db.walks.push(x);cur=x.id;change()}),
-btn('Delete',()=>{if(confirm(`Delete "${w.name}" and its practice history?`)){db.walks=db.walks.filter(x=>x!==w);db.history=db.history.filter(x=>x.walk!==w.id);if(!db.walks.length)db.walks.push(newWalk('My first walk'));cur=db.walks[0].id;change()}}));
+$('#new').onclick=()=>newOne(newWalk('Untitled walk'));
+$('#bar').replaceChildren(h('input',{className:'title',value:w.name,dir:'auto','aria-label':'Walk name',onchange:e=>{w.name=e.target.value.trim()||'Untitled walk';e.target.value=w.name;save();side()},onkeydown:e=>{if(e.key==='Enter')e.target.blur()}}),
+icon('undo','Undo (Ctrl+Z)',undo),icon('copy','Duplicate walk',()=>{const x={...structuredClone(w),id:uid(),name:w.name+' (copy)'};x.cards.forEach(c=>c.id=uid());newOne(x)}),
+icon('trash','Delete walk',async()=>{if(await ask('Delete this walk?',`"${w.name}" and its practice history will be removed.`,'Delete')){db.walks=db.walks.filter(x=>x!==w);db.history=db.history.filter(x=>x.walk!==w.id);if(!db.walks.length)db.walks.push(newWalk('My first walk'));cur=db.walks[0].id;session=null;change();toast('Walk deleted',true)}}));
 $('#tabs').replaceChildren(...['cards','compress','practice','stats'].map(t=>btn(t[0].toUpperCase()+t.slice(1),()=>{tab=t;render()},t===tab?'active':'')));
-$('#view').replaceChildren(...[{cards:cardsView,compress:compressView,practice:practiceView,stats:statsView}[tab]()].flat(3).filter(Boolean))}
+side();$('#view').replaceChildren(...[{cards:cardsView,compress:compressView,practice:practiceView,stats:statsView}[tab]()].flat(3).filter(Boolean))}
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||$('dialog'))return;if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo()}else if(e.key==='/'){e.preventDefault();tab='compress';render();$('[type=search]').focus()}else if(e.key==='n'){e.preventDefault();tab='cards';render();$('[aria-label="New card"]').focus()}});
 render();
 })();
