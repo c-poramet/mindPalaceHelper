@@ -26,10 +26,9 @@ else if(format==='all-json')download('mind-palace.json',JSON.stringify(db,null,1
 else if(format==='csv')download(slug+'.csv','\uFEFF'+w.cards.map(c=>'"'+c.text.replace(/"/g,'""')+'"').join('\r\n'));
 else if(format==='txt')download(slug+'.txt',w.cards.map(c=>c.text).join('\n'))}
 const run=()=>compress(walk().cards.map(c=>c.text),walk());
-const SYM='◆●▲■★✚⬟♣♠♥';
-const symbol=i=>SYM[i%SYM.length]+(i<SYM.length?'':Math.floor(i/SYM.length)+1);
+const tokenLabel=i=>'[TK'+String(i+1).padStart(3,'0')+']';
 const tagStyle=t=>`--tag-color:${t.color};--tag-ink:${(()=>{const c=t.color.slice(1).match(/../g).map(x=>parseInt(x,16)/255),l=.2126*c[0]+.7152*c[1]+.0722*c[2];return l>.46?'#111':'#fff'})()}`;
-function chip(t){const label=symbol(t.id)+(t.name?' '+t.name:'');return h('button',{type:'button',className:'chip',dir:'auto','data-o':t.chunk,'aria-label':'Token '+label+', stands for '+t.chunk,onclick:e=>e.currentTarget.classList.toggle('show')},label)}
+function chip(t){const label=tokenLabel(t.id)+(t.name?' '+t.name:'');return h('button',{type:'button',className:'chip',dir:'auto','data-o':t.chunk,'aria-label':'Token '+label+', stands for '+t.chunk,onclick:e=>e.currentTarget.classList.toggle('show')},label)}
 const line=(card,tokens)=>h('span',{className:'line',dir:'auto'},card.map(x=>typeof x==='string'?x:chip(tokens[x.t])));
 const show=ops=>h('span',{className:'line',dir:'auto'},ops.map(([op,a,b])=>h('span',{className:op,title:op},op==='same'?a:op==='wrong'?b+'→'+a:a||b)));
 const scripts=['Latin','Thai','Arabic','Han','Cyrillic'].map(n=>[n,new RegExp('\\p{Script='+n+'}','u')]);
@@ -85,16 +84,61 @@ bulkToolbar.replaceChildren(...[selectVisible,h('span',{className:'selection-cou
 const body=rows.length?h('ol',{className:'cards'+(cardView==='grid'?' mode-grid':'')},rows.map(({c,index})=>row(c,index))):!w.cards.length?h('div',{className:'empty'},h('h3',{},'This walk is empty'),h('p',{},'Add your first card, or try an example to see tokens at work.'),btn('Add example cards',()=>addMany(['081-234-5678','089-234-5670','PIN 2345','Room 2345']))):h('div',{className:'empty'},'No cards match these filters.');
 results.replaceChildren(h('p',{className:'result-count'},`Showing ${rows.length} of ${w.cards.length} cards`),body)}
 draw();
-function openGenerator(){const templates={phone:'202-555-01##',code:'########',email:'person-####@ex\\ample.test',id:'ID-****'},preset=h('select',{'aria-label':'Test data preset'},[['phone','Test-safe US phone'],['code','Numeric code'],['email','Test email'],['id','Alphanumeric ID'],['custom','Custom pattern']].map(([value,label])=>h('option',{value},label)));
-const pattern=h('input',{value:templates.phone,'aria-label':'Data pattern'}),count=h('input',{type:'number',min:1,max:500,value:10,'aria-label':'Number of cards'}),unique=h('input',{type:'checkbox',checked:true,'aria-label':'Keep values unique in this walk'}),avoid=h('input',{type:'checkbox','aria-label':'Avoid ambiguous characters'}),preview=h('div',{className:'generator-preview','aria-live':'polite'});
-preset.onchange=e=>{if(templates[e.target.value])pattern.value=templates[e.target.value]};
-const options=()=>({unique:unique.checked,avoidAmbiguous:avoid.checked,existing:unique.checked?w.cards.map(c=>c.text):[]});
+function openGenerator(){
+const templates={phone:'202-555-01##',code:'########',email:'person-####@ex\\ample.test',id:'ID-****',custom:'TEST-####'};
+const labels={phone:'Phone',code:'Number',email:'Email',id:'ID',custom:'Custom'};
+const colors={phone:'#c97f50',code:'#b9a4f0',email:'#6ca965',id:'#8bb8d1',custom:'#c8b653'};
+const types=[['phone','Test-safe US phone'],['code','Numeric code'],['email','Test email'],['id','Alphanumeric ID'],['custom','Custom pattern']];
+let sets=[];
+const preview=h('div',{className:'generator-preview','aria-live':'polite'});
+const setList=h('div',{className:'generator-sets'});
+const autoTag=h('input',{type:'checkbox',checked:true,'aria-label':'Automatically tag each data type'});
+const unique=h('input',{type:'checkbox',checked:true,'aria-label':'Keep values unique in this walk'});
+const avoid=h('input',{type:'checkbox','aria-label':'Avoid ambiguous characters'});
+const refreshSets=()=>{sets.forEach(s=>s.remove.disabled=sets.length===1);setList.replaceChildren(...sets.map(s=>s.element))};
+const addSet=(kind='custom')=>{
+const preset=h('select',{'aria-label':'Data type'},types.map(([value,label])=>h('option',{value,selected:value===kind},label)));
+const pattern=h('input',{value:templates[kind],'aria-label':'Data pattern'});
+const count=h('input',{type:'number',min:1,max:500,value:5,'aria-label':'Cards of this type'});
+const tagName=h('input',{value:labels[kind],'aria-label':'Generated tag name',disabled:!autoTag.checked});
+const tagColor=h('input',{type:'color',value:colors[kind],'aria-label':'Generated tag color',disabled:!autoTag.checked});
+const remove=btn('Remove',()=>{sets=sets.filter(s=>s!==item);refreshSets();preview.replaceChildren()});
+const item={preset,pattern,count,tagName,tagColor,remove,element:null};
+preset.onchange=e=>{const next=e.target.value;pattern.value=templates[next];tagName.value=labels[next];tagColor.value=colors[next]};
+item.element=h('section',{className:'generator-set'},h('div',{className:'generator-fields'},h('label',{},'Type',preset),h('label',{},'Pattern',pattern),h('label',{},'Cards',count),h('label',{},'Auto-tag name',tagName),h('label',{},'Tag color',tagColor),remove));
+sets.push(item);refreshSets()};
+addSet('phone');addSet('code');
+autoTag.onchange=()=>sets.forEach(s=>{s.tagName.disabled=!autoTag.checked;s.tagColor.disabled=!autoTag.checked});
 const showError=e=>preview.replaceChildren(h('p',{className:'generator-error',role:'alert'},e.message));
-const previewSample=()=>{try{const n=Math.min(5,Number(count.value)),values=generate(pattern.value,n,options());preview.replaceChildren(h('p',{},`Preview${Number(count.value)>n?' (first '+n+')':''}`),h('ul',{},values.map(value=>h('li',{dir:'auto'},value))))}catch(e){showError(e)}};
-const dialog=h('dialog',{className:'generator-dialog'},h('h2',{},'Generate test data'),h('p',{className:'generator-help'},'Use # for a digit, A for uppercase, a for lowercase, and * for a letter or digit. Prefixes and separators stay as typed; use \\ to make a placeholder literal.'),h('p',{className:'generator-help'},'The phone preset uses the fictional 202-555-01xx test range.'),
-h('div',{className:'generator-fields'},h('label',{},'Preset',preset),h('label',{},'Pattern',pattern),h('label',{},'Number of cards (1–500)',count),h('label',{className:'generator-check'},unique,'Keep values unique in this walk'),h('label',{className:'generator-check'},avoid,'Avoid ambiguous characters (0/O, 1/I/l)')),
-preview,h('div',{className:'generator-actions'},btn('Cancel',()=>dialog.close()),btn('Preview sample',previewSample),btn('Generate and add',()=>{try{const values=generate(pattern.value,Number(count.value),options());w.cards.push(...values.map(text=>({id:uid(),text:MPH.nfc(text),tags:[]})));dialog.close();change();toast(`${values.length} test card${values.length===1?'':'s'} added`)}catch(e){showError(e)}},'primary')));
-dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal()}
+const collect=sample=>{
+if(!sets.length)throw new Error('Add at least one data type.');
+const total=sets.reduce((n,s)=>n+Number(s.count.value),0);
+if(sets.some(s=>!Number.isInteger(Number(s.count.value))||Number(s.count.value)<1||Number(s.count.value)>500)||!Number.isInteger(total)||total>500)throw new Error('Use 1–500 cards total, with at least one per data type.');
+const used=unique.checked?w.cards.map(c=>c.text):[];
+return sets.map(set=>{const count=Number(set.count.value),values=generate(set.pattern.value,sample?Math.min(3,count):count,{unique:unique.checked,avoidAmbiguous:avoid.checked,existing:used});used.push(...values);return{set,values}});
+};
+const previewSample=()=>{
+try{const entries=collect(true),groups=entries.map(({set,values})=>h('section',{className:'generator-preview-set'},h('strong',{},`${set.preset.selectedOptions[0].text}: ${Number(set.count.value)} card(s)`),h('ul',{},values.map(value=>h('li',{dir:'auto'},value)))));
+preview.replaceChildren(...groups)}catch(e){showError(e)}};
+const generateAndAdd=()=>{
+try{
+const entries=collect(false);
+if(autoTag.checked&&entries.some(({set})=>!set.tagName.value.trim()))throw new Error('Enter a tag name for every data type.');
+const tagsByName=new Map(w.tags.map(t=>[t.name.toLowerCase(),t]));
+const cards=[];
+for(const {set,values}of entries){
+let tag=null;
+if(autoTag.checked){const name=set.tagName.value.trim();tag=tagsByName.get(name.toLowerCase());if(!tag){tag={id:uid(),name,color:set.tagColor.value};w.tags.push(tag);tagsByName.set(name.toLowerCase(),tag)}}
+cards.push(...values.map(text=>({id:uid(),text:MPH.nfc(text),tags:tag?[tag.id]:[]})));
+}
+w.cards.push(...cards);dialog.close();change();toast(`${cards.length} test cards added with ${autoTag.checked?'automatic tags':'no tags'}`);
+}catch(e){showError(e)}
+};
+const dialog=h('dialog',{className:'generator-dialog'},h('h2',{},'Generate test data'),h('p',{className:'generator-help'},'Use # for a digit, A for uppercase, a for lowercase, and * for a letter or digit. Prefixes and separators stay as typed; use \\ to make a placeholder literal.'),h('p',{className:'generator-help'},'The phone preset uses the fictional 202-555-01xx test range. Phone and numeric sets are included by default; add more types as needed.'),
+h('div',{className:'generator-checks'},h('label',{className:'generator-check'},autoTag,'Auto-create a colored tag for each type'),h('label',{className:'generator-check'},unique,'Keep values unique in this walk'),h('label',{className:'generator-check'},avoid,'Avoid ambiguous characters (0/O, 1/I/l)')),
+setList,btn('Add data type',()=>addSet()),preview,h('div',{className:'generator-actions'},btn('Cancel',()=>dialog.close()),btn('Preview sample',previewSample),btn('Generate and add',generateAndAdd,'primary')));
+dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal()
+}
 return[h('div',{className:'row'},input,btn('Add card',add,'primary'),btn('Generate test data',openGenerator)),
 h('section',{className:'utility-panel import-panel'},h('h2',{},'Paste or import'),paste,h('div',{className:'row'},delim,custom,btn('Preview',()=>{const d={'New line':/\r?\n/,Comma:',',Tab:'\t',Space:/ +/,Custom:custom.value}[delim.value];if(d==='')return warn('Enter a custom delimiter.');preview(paste.value.split(d))})),h('label',{className:'file-import'},'Import file ',file),out),
 tagManager,filters,bulkToolbar,results]}
@@ -124,15 +168,15 @@ const x=s.q[s.at],input=h('input',{dir:'auto',autocomplete:'off',autocapitalize:
 const next=()=>{if(++s.at>=s.q.length){s.accuracy=s.items.reduce((a,b)=>a+b.score,0)/s.items.length;s.seconds=Math.round((Date.now()-s.t0)/1000);db.history.push({id:uid(),walk:s.walk,date:new Date().toISOString(),mode:s.mode,accuracy:s.accuracy,seconds:s.seconds,items:s.items,mistakes:s.mistakes});save()}render()};
 const check=()=>{if(done)return next();done=true;const d=diff(x.answer,input.value);s.items.push({kind:x.kind,key:x.key,score:d.score});if(d.score<1)s.mistakes.push({kind:x.kind,expected:x.answer,typed:input.value});input.readOnly=true;go.textContent='Next';out.replaceChildren(show(d.ops),h('p',{},d.score===1?'Correct':Math.round(d.score*100)+'% match'))};
 const go=btn('Check',check,'primary');input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();check()}};setTimeout(()=>input.focus());
-return[h('div',{className:'row'},h('progress',{style:'flex:1',max:s.q.length,value:s.at,'aria-label':'Progress'}),h('span',{className:'num'},`${s.at+1} / ${s.q.length}`)),h('h2',{},x.kind==='token'?'Stage 1: what does this token stand for?':`Stage 2: card ${x.i+1} of ${s.r.cards.length}`),x.kind==='token'?h('p',{className:'big'},symbol(x.t.id)+' '+(x.t.name||'unnamed token')):'',h('div',{className:'row'},input,go),out,quit]}
+return[h('div',{className:'row'},h('progress',{style:'flex:1',max:s.q.length,value:s.at,'aria-label':'Progress'}),h('span',{className:'num'},`${s.at+1} / ${s.q.length}`)),h('h2',{},x.kind==='token'?'Stage 1: what does this token stand for?':`Stage 2: card ${x.i+1} of ${s.r.cards.length}`),x.kind==='token'?h('p',{className:'big'},tokenLabel(x.t.id)+' '+(x.t.name||'unnamed token')):'',h('div',{className:'row'},input,go),out,quit]}
 
 const bar=(label,v,max,text)=>h('div',{className:'bar'},h('span',{dir:'auto'},label),h('i',{},h('b',{style:`width:${max?v/max*100:0}%`})),h('span',{className:'num'},text??v));
 function statsView(){const w=walk(),r=run(),hist=db.history.filter(x=>x.walk===cur),score=weak(),mix={};r.orig.flat().forEach(g=>mix[scriptOf(g)]=(mix[scriptOf(g)]||0)+1);
 const max=Math.max(r.before,r.after),cmax=Math.max(1,...r.orig.map(c=>c.length));
 const alike=[];for(let i=0;i<w.cards.length;i++)for(let j=i+1;j<w.cards.length;j++)if(diff(w.cards[i].text,w.cards[j].text).score>=.75)alike.push(`Cards ${i+1} and ${j+1} look alike`);
-const weakest=[...w.cards.map((c,i)=>['Card '+(i+1),score(c.id)]),...r.tokens.map(t=>[symbol(t.id)+' '+t.chunk,score(t.chunk)])].filter(x=>x[1]!==null).sort((a,b)=>a[1]-b[1]).slice(0,5);
+const weakest=[...w.cards.map((c,i)=>['Card '+(i+1),score(c.id)]),...r.tokens.map(t=>[tokenLabel(t.id)+' '+t.chunk,score(t.chunk)])].filter(x=>x[1]!==null).sort((a,b)=>a[1]-b[1]).slice(0,5);
 return[h('p',{},'Load figures are estimates, not proof of better memory.'),h('h2',{},'Load'),bar('Before',r.before,max),bar('After',r.after,max),h('p',{},`Saved ${r.before?Math.round((1-r.after/r.before)*100):0}%`),
-h('h2',{},'Tokens: saving (frequency)'),r.tokens.map(t=>bar(symbol(t.id)+' '+t.chunk,Math.max(0,t.saving),Math.max(1,...r.tokens.map(x=>x.saving)),`${t.saving} (${t.n}×)`)),
+h('h2',{},'Tokens: saving (frequency)'),r.tokens.map(t=>bar(tokenLabel(t.id)+' '+t.chunk,Math.max(0,t.saving),Math.max(1,...r.tokens.map(x=>x.saving)),`${t.saving} (${t.n}×)`)),
 h('h2',{},'Card length: before, after'),r.orig.map((c,i)=>[bar('Card '+(i+1),c.length,cmax),bar('compressed',r.cards[i].length,cmax)]),
 h('h2',{},'Script mix'),Object.entries(mix).map(([k,v])=>bar(k,v,r.before)),
 h('h2',{},'Look-alike cards'),h('p',{},alike.join('. ')||'None found.'),

@@ -8,5 +8,5 @@ Static app for the method of loci. Open `index.html`; run tests at `tests.html` 
 
 Data is stored in your browser's localStorage (schema version 1). Export regularly.
 Walks support colored tags, saved with card assignments in JSON backups. CSV and TXT exports contain card text only.
-Use **Generate test data** to add synthetic cards; its pattern tokens are `#` (digit), `A` (uppercase), `a` (lowercase), and `*` (alphanumeric). The phone and email presets use test-safe ranges/domains.
+Compression tokens use readable labels such as `[TK001]`. Use **Generate test data** to add synthetic cards; it generates phone numbers and numeric codes together by default, with a colored tag per type. Add more presets or custom patterns using `#` (digit), `A` (uppercase), `a` (lowercase), and `*` (alphanumeric). The phone and email presets use test-safe ranges/domains.
 The compression is a greedy estimate. Load figures are not proof of better memory.
