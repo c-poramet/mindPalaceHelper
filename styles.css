@@ -114,7 +114,7 @@ kbd{font:700 11px var(--mono);border:1px solid var(--border-md);border-bottom-wi
 .card-filters .row{margin-bottom:8px}
 .card-filters .row input[type=search]{flex:1 1 190px}
 .tag-filters,.card-tag-list{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.tag-filter,.tag-assignment{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 8px;border:1px solid color-mix(in srgb,var(--tag-color) 65%,transparent);border-radius:999px;background:color-mix(in srgb,var(--tag-color) 15%,var(--surface));color:var(--tag-ink);font-size:12px;line-height:1.3}
+.tag-filter,.tag-assignment{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 8px;border:1px solid color-mix(in srgb,var(--tag-color) 65%,transparent);border-radius:999px;background:color-mix(in srgb,var(--tag-color) 15%,var(--surface));color:var(--text-pri);font-size:12px;line-height:1.3}
 .tag-filter input,.tag-assignment input{width:14px;height:14px;min-height:0;margin:0;padding:0;accent-color:var(--tag-color)}
 .tag-filter:has(input:checked),.tag-assignment:has(input:checked){background:color-mix(in srgb,var(--tag-color) 32%,var(--surface));border-color:var(--tag-color)}
 .card-results{margin-top:8px}

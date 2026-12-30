@@ -27,7 +27,7 @@ else if(format==='csv')download(slug+'.csv','\uFEFF'+w.cards.map(c=>'"'+c.text.r
 else if(format==='txt')download(slug+'.txt',w.cards.map(c=>c.text).join('\n'))}
 const run=()=>compress(walk().cards.map(c=>c.text),walk());
 const tokenLabel=i=>'[TK'+String(i+1).padStart(3,'0')+']';
-const tagStyle=t=>`--tag-color:${t.color};--tag-ink:${(()=>{const c=t.color.slice(1).match(/../g).map(x=>parseInt(x,16)/255),l=.2126*c[0]+.7152*c[1]+.0722*c[2];return l>.46?'#111':'#fff'})()}`;
+const tagStyle=t=>`--tag-color:${t.color}`;
 function chip(t){const label=tokenLabel(t.id)+(t.name?' '+t.name:'');return h('button',{type:'button',className:'chip',dir:'auto','data-o':t.chunk,'aria-label':'Token '+label+', stands for '+t.chunk,onclick:e=>e.currentTarget.classList.toggle('show')},label)}
 const line=(card,tokens)=>h('span',{className:'line',dir:'auto'},card.map(x=>typeof x==='string'?x:chip(tokens[x.t])));
 const show=ops=>h('span',{className:'line',dir:'auto'},ops.map(([op,a,b])=>h('span',{className:op,title:op},op==='same'?a:op==='wrong'?b+'→'+a:a||b)));
